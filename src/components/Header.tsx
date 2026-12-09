@@ -1,91 +1,38 @@
-/**
- * Componente Header
- * Navegação principal da aplicação
- */
-
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 import { useAppContext } from "@context/AppContext";
-// import Button from "./Button";
 
-export const Header: React.FC = () => {
+const links = [
+  { label: "Início", path: "/" },
+  { label: "Catálogo", path: "/products" },
+  { label: "Acompanhar pedido", path: "/track-order" },
+  { label: "Contato", path: "/contact" },
+];
+
+export function Header() {
   const { cart } = useAppContext();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  const navigationLinks = [
-    { label: "Início", path: "/" },
-    { label: "Produtos", path: "/products" },
-    { label: "Sobre", path: "/about" },
-    { label: "Contato", path: "/contact" },
-  ];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navigation = links.map(({ label, path }) => (
+    <NavLink key={path} to={path} end={path === "/"} onClick={() => setMenuOpen(false)} className="store-nav-link">
+      {label}
+    </NavLink>
+  ));
 
   return (
-    <header className="bg-white shadow-md sticky top-0 z-50">
-      <nav className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-        {/* Logo */}
-        <Link
-          to="/"
-          className="text-2xl font-bold text-pink-500 hover:text-pink-600 transition-colors"
-        >
-          🌸 May's Flowers
-        </Link>
-
-        {/* Menu Desktop */}
-        <div className="hidden md:flex items-center gap-8">
-          {navigationLinks.map((link) => (
-            <Link
-              key={link.path}
-              to={link.path}
-              className="text-gray-900 hover:text-pink-500 font-semibold transition-colors"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </div>
-
-        {/* Ícones e Carrinho */}
-        <div className="flex items-center gap-4">
-          {/* Carrinho */}
-          <Link
-            to="/cart"
-            className="relative flex items-center gap-2 bg-pink-500 text-white px-4 py-2 rounded-lg hover:bg-pink-600 transition-colors"
-          >
-            🛒 Carrinho
-            {cart.totalItems > 0 && (
-              <span className="absolute -top-2 -right-2 bg-amber-500 text-white text-xs font-bold px-2 py-1 rounded-full">
-                {cart.totalItems}
-              </span>
-            )}
-          </Link>
-
-          {/* Menu Mobile */}
-          <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden text-gray-900 text-2xl"
-          >
-            ☰
+    <header className="store-header">
+      <nav aria-label="Principal" className="max-w-7xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <Link to="/" className="store-wordmark" onClick={() => setMenuOpen(false)}>May’s Flowers</Link>
+        <div className="hidden md:flex items-center gap-6">{navigation}</div>
+        <div className="flex items-center gap-3">
+          <Link to="/cart" className="store-cart" onClick={() => setMenuOpen(false)}>Carrinho <span>{cart.totalItems}</span></Link>
+          <button type="button" className="md:hidden store-nav-link" aria-expanded={menuOpen} aria-controls="mobile-nav" onClick={() => setMenuOpen(!menuOpen)}>
+            {menuOpen ? "Fechar" : "Menu"}
           </button>
         </div>
+        <div id="mobile-nav" className={`w-full border-t flex-col gap-4 pt-3 md:hidden ${menuOpen ? "flex" : "hidden"}`}>{navigation}</div>
       </nav>
-
-      {/* Menu Mobile Expandido */}
-      {isMenuOpen && (
-        <div className="md:hidden bg-gray-50 border-t border-gray-200 px-4 py-4">
-          {navigationLinks.map((link) => (
-            <Link
-              key={link.path}
-              to={link.path}
-              className="block py-2 text-gray-900 hover:text-pink-500 font-semibold transition-colors"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              {link.label}
-            </Link>
-          ))}
-        </div>
-      )}
     </header>
   );
-};
+}
 
 export default Header;
-

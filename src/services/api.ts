@@ -1,6 +1,6 @@
-import axios, { type AxiosInstance, AxiosError } from "axios";
+import axios, { type AxiosInstance, type AxiosError } from "axios";
 import { API_CONFIG, API_ENDPOINTS } from "@constants/api";
-import { type ApiResponse } from "@/types";
+import type { ApiResponse, OrderReceipt, Product, ShippingQuote, StoreInfo } from "@/types";
 
 /**
  * Serviço de API centralizado
@@ -18,28 +18,6 @@ class ApiService {
         "Content-Type": "application/json",
       },
     });
-
-    // Interceptador para adicionar token de autenticação
-    this.axiosInstance.interceptors.request.use((config) => {
-      const token = localStorage.getItem("auth_token");
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-      return config;
-    });
-
-    // Interceptador para tratamento de erros
-    this.axiosInstance.interceptors.response.use(
-      (response) => response,
-      (error: AxiosError) => {
-        if (error.response?.status === 401) {
-          // Token expirado ou inválido
-          localStorage.removeItem("auth_token");
-          window.location.href = "/login";
-        }
-        return Promise.reject(error);
-      }
-    );
   }
 
   /**
@@ -142,8 +120,6 @@ class ApiService {
     const axiosError = error as AxiosError;
     const message = axiosError.response?.data as any;
 
-    console.error("API Error:", error);
-
     return {
       success: false,
       error: message?.error || "Erro ao conectar com o servidor",
@@ -160,13 +136,10 @@ export const apiService = new ApiService();
  */
 export const productService = {
   getAll: async (params?: any) => {
-    return apiService.get(API_ENDPOINTS.PRODUCTS, { params });
+    return apiService.get<Product[]>(API_ENDPOINTS.PRODUCTS, { params });
   },
   getById: async (id: string) => {
-    return apiService.get(API_ENDPOINTS.PRODUCT_DETAIL(id));
-  },
-  getByCategory: async (category: string) => {
-    return apiService.get(API_ENDPOINTS.PRODUCTS_BY_CATEGORY(category));
+    return apiService.get<Product>(API_ENDPOINTS.PRODUCT_DETAIL(encodeURIComponent(id)));
   },
 };
 
@@ -174,43 +147,11 @@ export const productService = {
  * Endpoints específicos para pedidos
  */
 export const orderService = {
-  getAll: async () => {
-    return apiService.get(API_ENDPOINTS.ORDERS);
-  },
   getById: async (id: string) => {
-    return apiService.get(API_ENDPOINTS.ORDER_DETAIL(id));
+    return apiService.get<OrderReceipt>(API_ENDPOINTS.ORDER_DETAIL(encodeURIComponent(id)));
   },
   create: async (data: any) => {
-    return apiService.post(API_ENDPOINTS.CREATE_ORDER, data);
-  },
-};
-
-/**
- * Endpoints específicos para carrinho
- */
-export const cartService = {
-  getCart: async () => {
-    return apiService.get(API_ENDPOINTS.CART);
-  },
-  addItem: async (productId: string, quantity: number) => {
-    return apiService.post(API_ENDPOINTS.ADD_TO_CART, {
-      productId,
-      quantity,
-    });
-  },
-  removeItem: async (productId: string) => {
-    return apiService.delete(API_ENDPOINTS.REMOVE_FROM_CART, {
-      data: { productId },
-    });
-  },
-  updateItem: async (productId: string, quantity: number) => {
-    return apiService.patch(API_ENDPOINTS.UPDATE_CART_ITEM, {
-      productId,
-      quantity,
-    });
-  },
-  clear: async () => {
-    return apiService.delete(API_ENDPOINTS.CLEAR_CART);
+    return apiService.post<OrderReceipt>(API_ENDPOINTS.CREATE_ORDER, data);
   },
 };
 
@@ -223,3 +164,12 @@ export const contactService = {
   },
 };
 
+
+/**
+ * Dados da loja e frete
+ */
+export const storeService = {
+  getInfo: async () => apiService.get<StoreInfo>(API_ENDPOINTS.STORE),
+  quoteShipping: async (zip: string) =>
+    apiService.get<ShippingQuote>(API_ENDPOINTS.SHIPPING, { params: { zip } }),
+};

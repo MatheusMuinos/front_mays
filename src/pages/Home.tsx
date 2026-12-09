@@ -1,117 +1,60 @@
-/**
- * Página Home
- * Página inicial da aplicação
- */
-
-import React, { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ProductCard, LoadingContainer, ErrorMessage, EmptyState } from "@components/index";
+import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { ProductCard, LoadingContainer, ErrorMessage } from "@components/index";
 import { productService } from "@services/api";
 import { useFetch } from "@hooks/index";
 import { useAppContext } from "@context/AppContext";
-import type{ Product } from "@/types";
+import { usePageMeta } from "@hooks/index";
+import type { Product } from "@/types";
 
-export const Home: React.FC = () => {
-  const navigate = useNavigate();
+export function Home() {
+
   const { addToCart } = useAppContext();
+  usePageMeta("Flores frescas online", "Escolha um arranjo, escreva uma mensagem no cartão e solicite a entrega de flores frescas.");
   const { data: products, loading, error, execute } = useFetch<Product[]>([]);
 
   useEffect(() => {
     execute(() => productService.getAll({ limit: 6 }));
-  }, []);
-
-  const handleAddToCart = (product: Product) => {
-    addToCart(product, 1);
-  };
-
-  const handleViewDetails = (productId: string) => {
-    navigate(`/products/${productId}`);
-  };
+  }, [execute]);
 
   return (
-    <div>
-      {/* Hero Section */}
-      <section className="bg-gradient-to-r from-pink-500 to-purple-500 text-white py-16">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <h1 className="text-5xl font-bold mb-4">
-            🌸 Bem-vindo à May's Flowers
-          </h1>
-          <p className="text-xl mb-8">
-            Flores frescas e arranjos lindos para suas ocasiões especiais
-          </p>
-          <button
-            onClick={() => navigate("/products")}
-            className="bg-white text-pink-500 px-8 py-3 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
-          >
-            Explorar Produtos
-          </button>
+    <>
+      <section className="store-hero">
+        <div className="store-hero-inner">
+          <div className="store-hero-copy">
+            <p className="store-eyebrow">Floricultura May’s Flowers</p>
+            <h1>Flores para dizer o que você sente.</h1>
+            <p>Escolha um arranjo e escreva uma mensagem para quem vai receber.</p>
+            <Link to="/products" className="store-cta">Ver catálogo <span aria-hidden="true">→</span></Link>
+          </div>
+          <img className="store-hero-image" src="/flor-jardim.jpg" alt="Buquê de rosas rosadas e flores claras" fetchPriority="high" />
         </div>
       </section>
-
-      {/* Featured Products */}
-      <section className="max-w-7xl mx-auto px-4 py-16">
-        <h2 className="section-title">Produtos em Destaque</h2>
-
+      <section className="max-w-7xl mx-auto px-5 py-12 lg:py-16">
+        <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
+          <h2 className="section-title !mb-0">Escolha suas flores</h2>
+          <Link to="/products" className="store-link">Ver todos os produtos →</Link>
+        </div>
         <LoadingContainer isLoading={loading}>
           {error ? (
-            <ErrorMessage message={error} />
-          ) : products && products.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <>
+              <ErrorMessage message={error} />
+              <button className="store-link mt-4" onClick={() => execute(() => productService.getAll({ limit: 6 }))}>Tentar novamente</button>
+            </>
+          ) : products?.length ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onAddToCart={handleAddToCart}
-                  onViewDetails={handleViewDetails}
-                />
+                <ProductCard key={product.id} product={product} onAddToCart={(item) => addToCart(item, 1)} />
               ))}
             </div>
-          ) : (
-            <EmptyState
-              icon="🌸"
-              title="Nenhum produto encontrado"
-              description="Volte mais tarde para ver nossos produtos lindos"
-              action={{
-                label: "Voltar",
-                onClick: () => navigate("/"),
-              }}
-            />
-          )}
+          ) : <div className="shop-panel">
+            <h3 className="section-subtitle">Catálogo em atualização</h3>
+            <Link to="/contact" className="store-link">Consultar opções com a loja</Link>
+          </div>}
         </LoadingContainer>
       </section>
-
-      {/* About Section */}
-      <section className="bg-gray-50 py-16">
-        <div className="max-w-7xl mx-auto px-4">
-          <h2 className="section-title">Por que escolher a May's Flowers?</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="text-center">
-              <p className="text-4xl mb-4">🌺</p>
-              <h3 className="section-subtitle">Flores Frescas</h3>
-              <p className="text-gray-600">
-                Selecionamos apenas as melhores flores direto do fornecedor
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="text-4xl mb-4">🚚</p>
-              <h3 className="section-subtitle">Entrega Rápida</h3>
-              <p className="text-gray-600">
-                Entrega no mesmo dia para pedidos feitos até as 12h
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="text-4xl mb-4">💝</p>
-              <h3 className="section-subtitle">Personalização</h3>
-              <p className="text-gray-600">
-                Personalize seus buquês com mensagens e embalagens especiais
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+    </>
   );
-};
+}
 
 export default Home;
-

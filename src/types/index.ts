@@ -44,6 +44,39 @@ export interface Order {
   updatedAt: string;
 }
 
+export interface OrderReceipt {
+  id: string;
+  status: Order["status"];
+  createdAt: string;
+  subtotal: number;
+  /** null quando o frete ainda será combinado com a loja. */
+  shipping: number | null;
+  total: number | null;
+}
+
+export interface StoreInfo {
+  name: string;
+  legalName: string;
+  cnpj: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  address: string;
+  hours: string;
+  instagram: string;
+  pixKey: string;
+  paymentNote: string;
+  categories: string[];
+}
+
+export interface ShippingQuote {
+  configured: boolean;
+  covered?: boolean;
+  /** Taxa em centavos; null quando será combinada. */
+  fee: number | null;
+  zone?: string;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;

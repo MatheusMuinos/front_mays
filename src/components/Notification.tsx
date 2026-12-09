@@ -26,10 +26,10 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
   }, [id, duration, onClose]);
 
   const typeClasses = {
-    success: "bg-green-600",
-    error: "bg-red-600",
-    warning: "bg-yellow-600",
-    info: "bg-blue-600",
+    success: "bg-pink-500",
+    error: "bg-pink-600",
+    warning: "bg-pink-500",
+    info: "bg-pink-500",
   };
 
   const icons = {
@@ -40,7 +40,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
   };
 
   return (
-    <div className={`${typeClasses[type]} text-white px-6 py-4 rounded-lg shadow-lg flex items-center gap-3 animate-slideInUp`}>
+    <div className={`${typeClasses[type]} text-white px-6 py-4 rounded-md shadow-lg flex items-center gap-3 animate-slideInUp`}>
       <span className="text-lg font-bold">{icons[type]}</span>
       <p>{message}</p>
       <button

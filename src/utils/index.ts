@@ -160,7 +160,7 @@ export const deepClone = <T>(obj: T): T => {
  */
 export const mergeObjects = <T extends Record<string, any>>(
   ...objects: Partial<T>[]
-): T => {
-  return objects.reduce((acc, obj) => ({ ...acc, ...obj }), {} as T);
+): Partial<T> => {
+  return objects.reduce<Partial<T>>((acc, obj) => ({ ...acc, ...obj }), {});
 };
 

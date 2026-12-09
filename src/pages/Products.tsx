@@ -4,7 +4,6 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   ProductCard,
   LoadingContainer,
@@ -12,19 +11,25 @@ import {
   EmptyState,
 } from "@components/index";
 import { productService } from "@services/api";
-import { useFetch, usePagination } from "@hooks/index";
+import { useFetch, usePagination, usePageMeta, useStoreInfo } from "@hooks/index";
 import { useAppContext } from "@context/AppContext";
 import type { Product } from "@/types";
-import { PRODUCT_CATEGORIES } from "@constants/api";
 
 export const Products: React.FC = () => {
-  const navigate = useNavigate();
   const { addToCart } = useAppContext();
+  const { categories } = useStoreInfo();
+  usePageMeta("Catálogo", "Buquês, arranjos, plantas e cestas. Escolha suas flores e solicite o pedido online.");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const { data: products, loading, error, execute } = useFetch<Product[]>([]);
-  const { currentPage, totalPages, goToPage } = usePagination(
+  const { currentPage, totalPages, goToPage, startIndex, endIndex } = usePagination(
     products?.length || 0,
     12
   );
@@ -32,33 +37,31 @@ export const Products: React.FC = () => {
   useEffect(() => {
     const filters = {
       ...(selectedCategory && { category: selectedCategory }),
-      ...(searchTerm && { search: searchTerm }),
+      ...(debouncedSearch && { search: debouncedSearch }),
     };
     execute(() => productService.getAll(filters));
-  }, [selectedCategory, searchTerm]);
+  }, [selectedCategory, debouncedSearch, execute]);
 
   const handleAddToCart = (product: Product) => {
     addToCart(product, 1);
   };
 
-  const handleViewDetails = (productId: string) => {
-    navigate(`/products/${productId}`);
-  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="section-title">Nossos Produtos</h1>
+      <h1 className="section-title">Catálogo</h1>
 
       {/* Filtros */}
-      <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+      <div className="shop-panel mb-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Busca */}
           <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
+            <label htmlFor="catalog-search" className="block text-sm font-semibold text-gray-900 mb-2">
               Buscar
             </label>
             <input
-              type="text"
+              type="search"
+              id="catalog-search"
               placeholder="Nome do produto..."
               value={searchTerm}
               onChange={(e) => {
@@ -71,10 +74,11 @@ export const Products: React.FC = () => {
 
           {/* Categoria */}
           <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">
+            <label htmlFor="catalog-category" className="block text-sm font-semibold text-gray-900 mb-2">
               Categoria
             </label>
             <select
+              id="catalog-category"
               value={selectedCategory}
               onChange={(e) => {
                 setSelectedCategory(e.target.value);
@@ -83,7 +87,7 @@ export const Products: React.FC = () => {
               className="input-field"
             >
               <option value="">Todas as categorias</option>
-              {PRODUCT_CATEGORIES.map((category) => (
+              {categories.map((category) => (
                 <option key={category} value={category}>
                   {category}
                 </option>
@@ -99,7 +103,7 @@ export const Products: React.FC = () => {
                 setSearchTerm("");
                 goToPage(1);
               }}
-              className="w-full bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors font-semibold"
+              className="w-full border border-gray-300 px-4 py-2 rounded-full hover:bg-pink-50 transition-colors font-semibold"
             >
               Limpar Filtros
             </button>
@@ -114,12 +118,11 @@ export const Products: React.FC = () => {
         ) : products && products.length > 0 ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-              {products.map((product) => (
+              {products.slice(startIndex, endIndex).map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   onAddToCart={handleAddToCart}
-                  onViewDetails={handleViewDetails}
                 />
               ))}
             </div>
@@ -139,6 +142,7 @@ export const Products: React.FC = () => {
                   (page) => (
                     <button
                       key={page}
+                      aria-current={currentPage === page ? "page" : undefined}
                       onClick={() => goToPage(page)}
                       className={`px-4 py-2 rounded-lg transition-colors ${
                         currentPage === page

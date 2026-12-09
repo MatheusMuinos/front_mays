@@ -1,133 +1,41 @@
-/**
- * Componente Footer
- * Rodapé da aplicação com informações e links
- */
-
-import React from "react";
 import { Link } from "react-router-dom";
+import { useStoreInfo } from "@hooks/index";
 
-export const Footer: React.FC = () => {
-  const currentYear = new Date().getFullYear();
-
-  const footerSections = [
-    {
-      title: "Sobre",
-      links: [
-        { label: "Quem Somos", path: "/about" },
-        { label: "Blog", path: "/blog" },
-        { label: "Careers", path: "/careers" },
-      ],
-    },
-    {
-      title: "Suporte",
-      links: [
-        { label: "Contato", path: "/contact" },
-        { label: "FAQ", path: "/faq" },
-        { label: "Rastrear Pedido", path: "/track-order" },
-      ],
-    },
-    {
-      title: "Legal",
-      links: [
-        { label: "Política de Privacidade", path: "/privacy" },
-        { label: "Termos de Serviço", path: "/terms" },
-        { label: "Política de Devolução", path: "/returns" },
-      ],
-    },
-  ];
+export function Footer() {
+  const store = useStoreInfo();
+  const whatsapp = store.whatsapp && `https://wa.me/${store.whatsapp}`;
+  const instagram = store.instagram && `https://instagram.com/${store.instagram.replace(/^@/, "")}`;
 
   return (
-    <footer className="bg-gray-900 text-gray-50 mt-16">
-      <div className="max-w-7xl mx-auto px-4 py-12">
-        {/* Grid de seções */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-          {/* Info da empresa */}
-          <div>
-            <h3 className="text-xl font-bold text-pink-500 mb-4">🌸 May's Flowers</h3>
-            <p className="text-gray-400 mb-4">
-              Flores frescas e arranjos lindos para suas ocasiões especiais.
-            </p>
-            <div className="flex gap-4">
-              <a
-                href="#"
-                className="text-pink-500 hover:text-accent transition-colors"
-                aria-label="Facebook"
-              >
-                📘 Facebook
-              </a>
-              <a
-                href="#"
-                className="text-pink-500 hover:text-accent transition-colors"
-                aria-label="Instagram"
-              >
-                📷 Instagram
-              </a>
-              <a
-                href="#"
-                className="text-pink-500 hover:text-accent transition-colors"
-                aria-label="WhatsApp"
-              >
-                💬 WhatsApp
-              </a>
-            </div>
-          </div>
-
-          {/* Links */}
-          {footerSections.map((section) => (
-            <div key={section.title}>
-              <h4 className="font-semibold text-white mb-4">{section.title}</h4>
-              <ul className="space-y-2">
-                {section.links.map((link) => (
-                  <li key={link.path}>
-                    <Link
-                      to={link.path}
-                      className="text-gray-400 hover:text-pink-500 transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+    <footer className="store-footer">
+      <div className="max-w-7xl mx-auto px-5 py-10 flex flex-wrap justify-between items-start gap-8">
+        <div className="max-w-sm">
+          <Link to="/" className="store-wordmark">{store.name}</Link>
+          <address className="not-italic text-sm mt-3 space-y-1">
+            {store.address && <p>{store.address}</p>}
+            {store.hours && <p>{store.hours}</p>}
+            {store.phone && <p>Telefone: <a href={`tel:${store.phone.replace(/[^\d+]/g, "")}`} className="underline">{store.phone}</a></p>}
+            {store.email && <p><a href={`mailto:${store.email}`} className="underline">{store.email}</a></p>}
+            {whatsapp && <p><a href={whatsapp} className="underline" target="_blank" rel="noopener noreferrer">WhatsApp</a></p>}
+            {instagram && <p><a href={instagram} className="underline" target="_blank" rel="noopener noreferrer">Instagram</a></p>}
+          </address>
         </div>
-
-        {/* Divider */}
-        <div className="border-t border-gray-700 pt-8">
-          {/* Newsletter */}
-          <div className="mb-8">
-            <h4 className="font-semibold text-white mb-4">
-              Inscreva-se em nossa newsletter
-            </h4>
-            <form className="flex gap-2">
-              <input
-                type="email"
-                placeholder="Seu email"
-                className="flex-1 px-4 py-2 bg-gray-800 text-gray-50 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-              <button
-                type="submit"
-                className="bg-pink-500 hover:bg-pink-600 text-white px-6 py-2 rounded-lg font-semibold transition-colors"
-              >
-                Inscrever
-              </button>
-            </form>
-          </div>
-
-          {/* Copyright */}
-          <div className="flex flex-col md:flex-row items-center justify-between">
-            <p className="text-gray-400 text-sm">
-              © {currentYear} May's Flowers. Todos os direitos reservados.
-            </p>
-            <p className="text-gray-400 text-sm mt-4 md:mt-0">
-              Desenvolvido com 💕 por May's Flowers Team
-            </p>
-          </div>
-        </div>
+        <nav aria-label="Rodapé" className="flex flex-col gap-3 text-sm">
+          <Link to="/products">Catálogo</Link>
+          <Link to="/track-order">Acompanhar pedido</Link>
+          <Link to="/contact">Contato</Link>
+        </nav>
+        <nav aria-label="Informações legais" className="flex flex-col gap-3 text-sm">
+          <Link to="/privacidade">Política de privacidade</Link>
+          <Link to="/termos">Termos de uso</Link>
+          <Link to="/trocas">Entrega, trocas e cancelamentos</Link>
+        </nav>
       </div>
+      <p className="max-w-7xl mx-auto px-5 pb-8 text-sm">
+        © {new Date().getFullYear()} {store.legalName || store.name}{store.cnpj && ` · CNPJ ${store.cnpj}`}
+      </p>
     </footer>
   );
-};
+}
 
 export default Footer;
-

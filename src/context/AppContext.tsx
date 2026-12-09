@@ -2,7 +2,7 @@
  * Context API para gerenciar estado global da aplicação
  */
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import type { Cart, CartItem, Product } from "@/types";
 
 interface AppContextType {
@@ -26,21 +26,51 @@ export interface Notification {
   duration?: number;
 }
 
+const cartStorageKey = "mays-cart-v1";
+
+function loadCart(): Cart {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(cartStorageKey) ?? "[]");
+    if (Array.isArray(saved)) {
+      const items = saved.filter((item): item is CartItem =>
+        typeof item?.productId === "string" &&
+        item.productId === item.product?.id &&
+        typeof item.product.name === "string" &&
+        typeof item.product.image === "string" &&
+        Number.isFinite(item.product.price) &&
+        item.product.price >= 0 &&
+        Number.isInteger(item.quantity) &&
+        item.quantity > 0 && item.quantity <= 50
+      );
+      return calculateCartTotals(items);
+    }
+  } catch {
+    // O carrinho continua disponível em memória quando o armazenamento falha.
+  }
+  return calculateCartTotals([]);
+}
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [cart, setCart] = useState<Cart>({
-    items: [],
-    totalPrice: 0,
-    totalItems: 0,
-  });
+  const [cart, setCart] = useState<Cart>(loadCart);
+  const notificationId = useRef(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(cartStorageKey, JSON.stringify(cart.items));
+    } catch {
+      // Mantém o carrinho em memória quando o armazenamento está indisponível.
+    }
+  }, [cart.items]);
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
   // Funções do carrinho
   const addToCart = useCallback((product: Product, quantity: number) => {
+    if (!product.inStock || !Number.isInteger(quantity) || quantity < 1) return;
     setCart((prevCart) => {
       const existingItem = prevCart.items.find(
         (item) => item.productId === product.id
@@ -50,7 +80,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (existingItem) {
         updatedItems = prevCart.items.map((item) =>
           item.productId === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, product, quantity: Math.min(50, item.quantity + quantity) }
             : item
         );
       } else {
@@ -59,7 +89,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           {
             productId: product.id,
             product,
-            quantity,
+            quantity: Math.min(50, quantity),
           },
         ];
       }
@@ -85,6 +115,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const updateCartItem = useCallback(
     (productId: string, quantity: number) => {
+      if (!Number.isInteger(quantity) || quantity > 50) return;
       if (quantity <= 0) {
         removeFromCart(productId);
         return;
@@ -111,7 +142,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   // Funções de notificação
   const addNotification = useCallback(
     (notification: Omit<Notification, "id">) => {
-      const id = Date.now().toString();
+      const id = String(++notificationId.current);
       const newNotification: Notification = {
         ...notification,
         id,

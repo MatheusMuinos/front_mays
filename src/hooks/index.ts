@@ -2,16 +2,20 @@
  * Hooks customizados da aplicação
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { type ApiResponse } from "@/types";
-import React from "react";
+import React, { useEffect } from "react";
+import { APP_NAME, PRODUCT_CATEGORIES } from "@constants/api";
+import { storeService } from "@services/api";
+import type { StoreInfo } from "@/types";
 
 /**
  * Hook para fazer requisições HTTP com estado de carregamento e erro
  */
 export const useFetch = <T = any>(initialData?: T) => {
   const [data, setData] = useState<T | undefined>(initialData);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const latestRequest = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   const execute = useCallback(
@@ -20,12 +24,14 @@ export const useFetch = <T = any>(initialData?: T) => {
       onSuccess?: (data: T) => void,
       onError?: (error: string) => void
     ) => {
+      const request = ++latestRequest.current;
       setLoading(true);
       setError(null);
 
       try {
         const response = await apiCall();
-        if (response.success && response.data) {
+        if (request !== latestRequest.current) return;
+        if (response.success && response.data !== undefined) {
           setData(response.data);
           onSuccess?.(response.data);
         } else {
@@ -34,17 +40,19 @@ export const useFetch = <T = any>(initialData?: T) => {
           onError?.(errorMsg);
         }
       } catch (err) {
+        if (request !== latestRequest.current) return;
         const errorMsg = err instanceof Error ? err.message : "Erro desconhecido";
         setError(errorMsg);
         onError?.(errorMsg);
       } finally {
-        setLoading(false);
+        if (request === latestRequest.current) setLoading(false);
       }
     },
     []
   );
 
   const reset = useCallback(() => {
+    latestRequest.current++;
     setData(initialData);
     setError(null);
     setLoading(false);
@@ -272,3 +280,48 @@ export default {
   usePagination,
 };
 
+
+/**
+ * Dados da loja (contato, CNPJ, pagamento, categorias). Carrega uma vez e reaproveita.
+ */
+const fallbackStore: StoreInfo = {
+  name: APP_NAME, legalName: "", cnpj: "", phone: "", whatsapp: "", email: "",
+  address: "", hours: "", instagram: "", pixKey: "", paymentNote: "",
+  categories: PRODUCT_CATEGORIES,
+};
+let loadedStore: StoreInfo | undefined;
+let pendingStore: Promise<StoreInfo | undefined> | undefined;
+
+function loadStore() {
+  pendingStore ??= storeService.getInfo().then((response) => {
+    loadedStore = response.data;
+    if (!loadedStore) pendingStore = undefined;
+    return loadedStore;
+  });
+  return pendingStore;
+}
+
+export const useStoreInfo = (): StoreInfo => {
+  const [info, setInfo] = useState<StoreInfo>(loadedStore ?? fallbackStore);
+  useEffect(() => {
+    let active = true;
+    void loadStore().then((loaded) => { if (active && loaded) setInfo(loaded); });
+    return () => { active = false; };
+  }, []);
+  return info;
+};
+
+/**
+ * Título e descrição da página (SEO e aba do navegador)
+ */
+const defaultDescription = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? "";
+
+export const usePageMeta = (title?: string, description?: string) => {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} | ${APP_NAME}`;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (meta && description) meta.content = description;
+    return () => { if (meta) meta.content = defaultDescription; };
+  }, [title, description]);
+};

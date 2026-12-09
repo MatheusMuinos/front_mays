@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 
 README2.md
+/.vercel/
+
+# Variáveis locais (o modelo fica em .env.example)
+.env
+.env.*
+!.env.example

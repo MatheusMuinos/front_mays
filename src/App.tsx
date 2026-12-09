@@ -3,8 +3,8 @@
  * Roteamento e estrutura principal da aplicação
  */
 
-import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import React, { useEffect } from "react";
+import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import { AppProvider, useAppContext } from "@context/AppContext";
 import { Header, Footer, NotificationContainer } from "@components/index";
 import {
@@ -15,11 +15,21 @@ import {
   Checkout,
   Contact,
   NotFound,
+  Privacy,
+  Terms,
+  Returns,
 } from "@pages/index";
 import "@styles/index.css";
+import { Admin } from "@pages/Admin";
+import { TrackOrder } from "@pages/TrackOrder";
 
 const AppRoutes: React.FC = () => {
   const { notifications, removeNotification } = useAppContext();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
     <>
@@ -32,7 +42,11 @@ const AppRoutes: React.FC = () => {
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/track-order" element={<TrackOrder />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/privacidade" element={<Privacy />} />
+          <Route path="/termos" element={<Terms />} />
+          <Route path="/trocas" element={<Returns />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -50,9 +64,10 @@ const AppRoutes: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <Router>
-      <AppProvider>
-        <AppRoutes />
-      </AppProvider>
+      <Routes>
+        <Route path="/admin/*" element={<Admin />} />
+        <Route path="*" element={<AppProvider><AppRoutes /></AppProvider>} />
+      </Routes>
     </Router>
   );
 };

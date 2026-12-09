@@ -10,3 +10,4 @@ export { Checkout } from "./Checkout";
 export { Contact } from "./Contact";
 export { NotFound } from "./NotFound";
 
+export { Privacy, Terms, Returns } from "./Legal";

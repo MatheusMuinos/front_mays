@@ -3,7 +3,7 @@
  * Input reutilizável com validação e estados
  */
 
-import React from "react";
+import React, { useId } from "react";
 
 interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -23,11 +23,14 @@ export const Input: React.FC<InputProps> = ({
   className = "",
   ...props
 }) => {
+  const fallbackId = useId();
+  const id = props.id || fallbackId;
+  const descriptionId = error || helperText ? `${id}-description` : undefined;
   return (
     <div className="w-full">
       {label && (
         <label
-          htmlFor={props.id}
+          htmlFor={id}
           className="block text-sm font-semibold text-gray-900 mb-2"
         >
           {label}
@@ -44,7 +47,7 @@ export const Input: React.FC<InputProps> = ({
 
         <input
           className={`
-            w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-all
+            w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 transition-all
             ${leftIcon ? "pl-10" : ""}
             ${rightIcon ? "pr-10" : ""}
             ${
@@ -55,6 +58,9 @@ export const Input: React.FC<InputProps> = ({
             ${className}
           `}
           {...props}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={descriptionId}
         />
 
         {rightIcon && (
@@ -64,9 +70,9 @@ export const Input: React.FC<InputProps> = ({
         )}
       </div>
 
-      {error && <p className="text-red-600 text-sm mt-1">{error}</p>}
+      {error && <p id={descriptionId} className="text-red-600 text-sm mt-1">{error}</p>}
       {helperText && !error && (
-        <p className="text-gray-500 text-sm mt-1">{helperText}</p>
+        <p id={descriptionId} className="text-gray-500 text-sm mt-1">{helperText}</p>
       )}
     </div>
   );

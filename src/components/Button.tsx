@@ -23,13 +23,13 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    "font-semibold rounded-lg transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed";
+    "font-semibold rounded-full transition-colors active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed";
 
   const variantClasses = {
-    primary: "bg-pink-500 text-white hover:bg-pink-600",
-    secondary: "bg-purple-500 text-white hover:bg-purple-600",
-    outline: "border-2 border-pink-500 text-pink-500 hover:bg-pink-50",
-    danger: "bg-red-600 text-white hover:bg-red-700",
+    primary: "bg-olive text-white hover:bg-olive-deep",
+    secondary: "bg-pink-100 text-pink-600 hover:bg-pink-200",
+    outline: "border border-gray-300 text-gray-900 hover:bg-pink-50",
+    danger: "bg-red-800 text-white hover:bg-red-900",
   };
 
   const sizeClasses = {
@@ -40,6 +40,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   return (
     <button
+      type="button"
       className={`${baseClasses} ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       disabled={disabled || isLoading}
       {...props}

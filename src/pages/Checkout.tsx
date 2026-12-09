@@ -1,278 +1,130 @@
-/**
- * Página Checkout
- * Finalização da compra
- */
-
-import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button, Input } from "@components/index";
 import { useAppContext } from "@context/AppContext";
-import { useForm } from "@hooks/index";
+import { orderService, storeService } from "@services/api";
+import { usePageMeta, useStoreInfo } from "@hooks/index";
 import { formatCurrency } from "@utils/index";
 
-interface CheckoutForm {
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  city: string;
-  state: string;
-  zipCode: string;
-  cardName: string;
-  cardNumber: string;
-  cardExpiry: string;
-  cardCVC: string;
-}
-
-export const Checkout: React.FC = () => {
+export function Checkout() {
   const navigate = useNavigate();
-  const { cart, clearCart, addNotification } = useAppContext();
+  const { cart, clearCart } = useAppContext();
+  const submission = useRef<{ payload: string; id: string } | undefined>(undefined);
+  const pending = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const store = useStoreInfo();
+  const zipRequest = useRef(0);
+  const [quote, setQuote] = useState<{ state: "idle" | "loading" | "ok" | "unavailable" | "error"; fee: number | null; zone?: string }>({ state: "idle", fee: null });
+  usePageMeta("Solicitar pedido");
 
-  const initialValues: CheckoutForm = {
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-    state: "",
-    zipCode: "",
-    cardName: "",
-    cardNumber: "",
-    cardExpiry: "",
-    cardCVC: "",
-  };
-
-  const { values, errors, touched, handleChange, handleBlur, handleSubmit } =
-    useForm(initialValues);
-
-  const onSubmit = async (formValues: CheckoutForm) => {
-    // Aqui você integraria com seu backend
-    console.log("Pedido enviado:", {
-      ...formValues,
-      cart: cart.items,
-      total: cart.totalPrice,
+  function checkZip(value: string) {
+    const digits = value.replace(/\D/g, "");
+    const request = ++zipRequest.current;
+    if (digits.length !== 8) {
+      setQuote({ state: "idle", fee: null });
+      return;
+    }
+    setQuote({ state: "loading", fee: null });
+    void storeService.quoteShipping(digits).then(({ data }) => {
+      if (request !== zipRequest.current) return;
+      if (!data) setQuote({ state: "error", fee: null });
+      else if (data.covered === false) setQuote({ state: "unavailable", fee: null });
+      else setQuote({ state: "ok", fee: data.fee === null ? null : data.fee / 100, zone: data.zone });
     });
+  }
 
-    addNotification({
-      type: "success",
-      message: "Pedido realizado com sucesso! Você receberá um email em breve.",
-      duration: 3000,
-    });
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current) return;
+    const { giftMessage, ...customer } = Object.fromEntries(new FormData(event.currentTarget));
+    const items = cart.items.map(({ productId, quantity }) => ({ productId, quantity }));
+    const details = { customer, items, giftMessage };
+    const payload = JSON.stringify(details);
+    if (submission.current?.payload !== payload) submission.current = { payload, id: crypto.randomUUID() };
 
-    clearCart();
-    setTimeout(() => navigate("/"), 2000);
-  };
+    pending.current = true;
+    setSending(true);
+    setError("");
+    try {
+      const response = await orderService.create({ ...details, requestId: submission.current.id });
+      if (!response.data) {
+        setError(response.error || "Não foi possível registrar o pedido. Tente novamente.");
+        return;
+      }
+      clearCart();
+      navigate("/track-order", { replace: true, state: { receipt: response.data } });
+    } finally {
+      pending.current = false;
+      setSending(false);
+    }
+  }
 
-  if (cart.items.length === 0) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8 text-center">
-        <p className="text-xl text-gray-600 mb-4">
-          Seu carrinho está vazio. Adicione produtos antes de finalizar a compra.
-        </p>
-        <Button variant="primary" onClick={() => navigate("/products")}>
-          Voltar aos Produtos
-        </Button>
-      </div>
-    );
+  if (!cart.items.length) {
+    return <section className="max-w-4xl mx-auto px-5 py-16">
+      <h1 className="section-title">Seu carrinho está vazio</h1>
+      <Link to="/products" className="store-link">Explorar o catálogo</Link>
+    </section>;
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="section-title">Finalizar Compra</h1>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Formulário */}
-        <div className="lg:col-span-2">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-            {/* Dados Pessoais */}
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="section-subtitle">Dados Pessoais</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Nome Completo"
-                  name="name"
-                  value={values.name}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  error={touched.name ? errors.name : undefined}
-                  required
-                />
-                <Input
-                  label="Email"
-                  name="email"
-                  type="email"
-                  value={values.email}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  error={touched.email ? errors.email : undefined}
-                  required
-                />
-                <Input
-                  label="Telefone"
-                  name="phone"
-                  value={values.phone}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  error={touched.phone ? errors.phone : undefined}
-                  required
-                />
-              </div>
+    <section className="max-w-6xl mx-auto px-5 py-10">
+      <Link to="/cart" className="store-link">← Voltar ao carrinho</Link>
+      <h1 className="section-title mt-5">Solicitar pedido</h1>
+      <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
+        <form onSubmit={submit} className="shop-panel space-y-6">
+          <fieldset disabled={sending} className="space-y-4">
+            <legend className="section-subtitle">Seus dados</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input label="Nome completo" name="name" autoComplete="name" maxLength={120} required />
+              <Input label="E-mail" name="email" type="email" autoComplete="email" maxLength={254} required />
+              <Input label="Telefone com DDD" name="phone" type="tel" autoComplete="tel" maxLength={24} required />
             </div>
-
-            {/* Endereço */}
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="section-subtitle">Endereço de Entrega</h3>
-              <div className="space-y-4">
-                <Input
-                  label="Endereço"
-                  name="address"
-                  value={values.address}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  error={touched.address ? errors.address : undefined}
-                  required
-                />
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Input
-                    label="Cidade"
-                    name="city"
-                    value={values.city}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    error={touched.city ? errors.city : undefined}
-                    required
-                  />
-                  <Input
-                    label="Estado"
-                    name="state"
-                    value={values.state}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    error={touched.state ? errors.state : undefined}
-                    required
-                  />
-                  <Input
-                    label="CEP"
-                    name="zipCode"
-                    value={values.zipCode}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    error={touched.zipCode ? errors.zipCode : undefined}
-                    required
-                  />
-                </div>
-              </div>
+          </fieldset>
+          <fieldset disabled={sending} className="space-y-4">
+            <legend className="section-subtitle">Endereço de entrega</legend>
+            <Input label="Rua, número, bairro e complemento" name="address" autoComplete="street-address" maxLength={250} required />
+            <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+              <Input label="Cidade" name="city" autoComplete="address-level2" maxLength={100} required />
+              <Input label="UF" name="state" autoComplete="address-level1" pattern="[A-Za-z]{2}" maxLength={2} required />
+              <Input label="CEP" name="zipCode" autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}-?[0-9]{3}" maxLength={9} onChange={(event) => checkZip(event.target.value)} required />
             </div>
-
-            {/* Pagamento */}
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="section-subtitle">Informações de Pagamento</h3>
-              <div className="space-y-4">
-                <Input
-                  label="Nome no Cartão"
-                  name="cardName"
-                  value={values.cardName}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  error={touched.cardName ? errors.cardName : undefined}
-                  required
-                />
-                <Input
-                  label="Número do Cartão"
-                  name="cardNumber"
-                  placeholder="1234 5678 9012 3456"
-                  value={values.cardNumber}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  error={touched.cardNumber ? errors.cardNumber : undefined}
-                  required
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <Input
-                    label="Validade (MM/YY)"
-                    name="cardExpiry"
-                    placeholder="12/25"
-                    value={values.cardExpiry}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    error={
-                      touched.cardExpiry ? errors.cardExpiry : undefined
-                    }
-                    required
-                  />
-                  <Input
-                    label="CVC"
-                    name="cardCVC"
-                    placeholder="123"
-                    value={values.cardCVC}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    error={touched.cardCVC ? errors.cardCVC : undefined}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Botões */}
-            <div className="flex gap-4">
-              <Button
-                variant="outline"
-                onClick={() => navigate("/cart")}
-              >
-                ← Voltar ao Carrinho
-              </Button>
-              <Button
-                variant="primary"
-                type="submit"
-              >
-                ✓ Confirmar Pedido
-              </Button>
-            </div>
-          </form>
-        </div>
-
-        {/* Resumo */}
-        <div className="lg:col-span-1">
-          <div className="bg-white rounded-lg shadow-md p-6 sticky top-20">
-            <h3 className="section-subtitle">Resumo da Compra</h3>
-
-            <div className="space-y-3 mb-6 pb-6 border-b max-h-64 overflow-y-auto">
-              {cart.items.map((item) => (
-                <div key={item.productId} className="flex justify-between text-sm">
-                  <span>
-                    {item.product.name} x{item.quantity}
-                  </span>
-                  <span className="font-semibold">
-                    {formatCurrency(item.product.price * item.quantity)}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="space-y-3 mb-6 pb-6 border-b">
-              <div className="flex justify-between text-gray-600">
-                <span>Subtotal</span>
-                <span>{formatCurrency(cart.totalPrice)}</span>
-              </div>
-              <div className="flex justify-between text-gray-600">
-                <span>Frete</span>
-                <span className="text-green-600 font-semibold">Grátis</span>
-              </div>
-            </div>
-
-            <div className="flex justify-between text-lg font-bold">
-              <span>Total</span>
-              <span className="text-pink-500">
-                {formatCurrency(cart.totalPrice)}
-              </span>
-            </div>
-          </div>
-        </div>
+            {quote.state === "unavailable" && <p role="alert" className="text-red-800">Ainda não entregamos neste CEP. <Link to="/contact" className="store-link">Fale com a loja</Link> para combinar.</p>}
+            <label htmlFor="giftMessage" className="block font-semibold">Mensagem para o cartão (opcional)</label>
+            <textarea id="giftMessage" name="giftMessage" rows={3} maxLength={300} className="input-field" />
+          </fieldset>
+          {error && <p role="alert" className="text-red-800">{error}</p>}
+          <Button type="submit" isLoading={sending} disabled={quote.state === "unavailable"}>Enviar solicitação</Button>
+        </form>
+        <aside className="shop-panel h-fit">
+          <h2 className="section-subtitle">Resumo</h2>
+          <ul className="space-y-3 mb-4">
+            {cart.items.map(({ productId, product, quantity }) => (
+              <li key={productId} className="flex justify-between gap-3 text-sm">
+                <span>{quantity} × {product.name}</span>
+                <span className="shrink-0">{formatCurrency(product.price * quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t pt-4 flex justify-between gap-3">
+            <span>Subtotal dos produtos</span><span>{formatCurrency(cart.totalPrice)}</span>
+          </p>
+          <p className="pt-2 flex justify-between gap-3">
+            <span>Entrega{quote.zone ? ` (${quote.zone})` : ""}</span>
+            <span>{quote.state === "loading" ? "Calculando…" : quote.state === "ok" && quote.fee !== null ? formatCurrency(quote.fee) : quote.state === "ok" ? "A combinar" : quote.state === "unavailable" ? "Fora da área de entrega" : quote.state === "error" ? "Não foi possível calcular" : "Informe o CEP"}</span>
+          </p>
+          {quote.state === "ok" && quote.fee !== null && (
+            <p className="pt-3 mt-3 border-t flex justify-between gap-3 font-semibold">
+              <span>Total</span><span>{formatCurrency(cart.totalPrice + quote.fee)}</span>
+            </p>
+          )}
+          <p className="mt-4 text-gray-600 text-sm">A loja confirma a disponibilidade e o prazo da entrega e combina o pagamento pelo contato informado.{store.paymentNote ? ` ${store.paymentNote}` : ""}</p>
+          <p className="mt-3 text-sm"><Link to="/termos" className="store-link">Termos de uso</Link> · <Link to="/privacidade" className="store-link">Privacidade</Link></p>
+        </aside>
       </div>
-    </div>
+    </section>
   );
-};
+}
 
 export default Checkout;
-
